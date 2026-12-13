@@ -11,8 +11,12 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+
+      - name: Init submodules from upstream
+        run: |
+          git remote set-url origin https://github.com/TelegramMessenger/Telegram-iOS.git
+          git submodule sync —recursive
+          git submodule update —init —recursive —jobs 4
 
       - name: Select Xcode and install Bazel from versions.json
         run: |
