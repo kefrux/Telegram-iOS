@@ -2,9 +2,6 @@ name: Build IPA
 on:
   workflow_dispatch:
 
-env:
-  BUNDLE_ID: com.kefrux.tgmod
-
 jobs:
   build:
     runs-on: macos-15-intel
@@ -48,12 +45,16 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os
-          cfg = json.load(open('build-system/template_minimal_development_configuration.json'))
-          cfg['bundle_id'] = os.environ['BUNDLE_ID']
+          cfg = json.load(open('build-system/appstore-configuration.json'))
           cfg['api_id'] = os.environ['API_ID']
           cfg['api_hash'] = os.environ['API_HASH']
           json.dump(cfg, open('build-system/my_config.json', 'w'), indent=2)
+          print(json.dumps({k: v for k, v in cfg.items() if k != 'api_hash'}, indent=2))
           PY
+
+      - name: Import fake certificates
+        run: |
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
 
       - uses: actions/cache@v4
         with:
@@ -75,7 +76,9 @@ jobs:
       - name: Collect IPA
         run: |
           mkdir -p out
-          find bazel-bin -name "*.ipa" -exec cp {} out/ \;
+          for f in bazel-bin/Telegram/Telegram.ipa bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/Telegram.ipa; do
+            if [ -f "$f" ]; then cp "$f" out/; fi
+          done
           ls -la out
 
       - uses: actions/upload-artifact@v4
