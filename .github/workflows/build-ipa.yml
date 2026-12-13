@@ -37,6 +37,9 @@ jobs:
           mkdir -p build-input
           curl -fL -o "build-input/bazel-${BAZEL}-darwin-x86_64" "https://github.com/bazelbuild/bazel/releases/download/${BAZEL}/bazel-${BAZEL}-darwin-x86_64"
           chmod +x "build-input/bazel-${BAZEL}-darwin-x86_64"
+          SUM=$(shasum -a 256 "build-input/bazel-${BAZEL}-darwin-x86_64" | cut -d' ' -f1)
+          BAZEL_SPEC="${BAZEL}:${SUM}" python3 -c "import json,os;d=json.load(open('versions.json'));d['bazel']=os.environ['BAZEL_SPEC'];json.dump(d,open('versions.json','w'),indent=4)"
+          cat versions.json
 
       - name: Prepare config
         env:
