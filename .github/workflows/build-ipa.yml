@@ -20,16 +20,19 @@ jobs:
 
       - name: Select Xcode and install Bazel from versions.json
         run: |
-          XCODE=$(python3 -c "import json;print(json.load(open('versions.json'))['xcode'])")
-          BAZEL=$(python3 -c "import json;print(json.load(open('versions.json'))['bazel'])")
+          XCODE=$(python3 -c "import json;d=json.load(open('versions.json'));print(d.get('deploy_xcode') or d['xcode'])")
+          BAZEL=$(python3 -c "import json;print(json.load(open('versions.json'))['bazel'].split(':')[0])")
           echo "Need Xcode $XCODE, Bazel $BAZEL"
           echo "Installed Xcode versions:"
           ls /Applications | grep -i xcode || true
           if [ -d "/Applications/Xcode_${XCODE}.app" ]; then
-            sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
+            APP="/Applications/Xcode_${XCODE}.app"
           else
-            echo "Xcode ${XCODE} not found on this runner"
+            echo "Xcode ${XCODE} not found, using newest 26.x"
+            APP="/Applications/$(ls /Applications | grep -E '^Xcode_26\.[0-9]+\.app$' | sort -V | tail -1)"
           fi
+          echo "Using $APP"
+          sudo xcode-select -s "$APP"
           xcodebuild -version
           mkdir -p build-input
           curl -fL -o "build-input/bazel-${BAZEL}-darwin-x86_64" "https://github.com/bazelbuild/bazel/releases/download/${BAZEL}/bazel-${BAZEL}-darwin-x86_64"
@@ -58,6 +61,7 @@ jobs:
       - name: Build
         run: |
           python3 build-system/Make/Make.py \
+            --overrideXcodeVersion \
             --cacheDir="$HOME/telegram-bazel-cache" \
             build \
             --configurationPath=build-system/my_config.json \
