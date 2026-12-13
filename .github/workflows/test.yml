@@ -6,6 +6,6 @@ jobs:
     steps:
       - run: echo hello
   mac:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - run: sw_vers
