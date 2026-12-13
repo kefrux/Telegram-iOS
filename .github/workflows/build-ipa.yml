@@ -1,0 +1,69 @@
+name: Build IPA
+on:
+  workflow_dispatch:
+
+env:
+  BUNDLE_ID: kefrux
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Select Xcode and install Bazel from versions.json
+        run: |
+          XCODE=$(python3 -c "import json;print(json.load(open('versions.json'))['xcode'])")
+          BAZEL=$(python3 -c "import json;print(json.load(open('versions.json'))['bazel'])")
+          echo "Need Xcode $XCODE, Bazel $BAZEL"
+          ls /Applications | grep -i xcode || true
+          sudo xcode-select -s "/Applications/Xcode_${XCODE}.app" || true
+          xcodebuild -version
+          mkdir -p "$HOME/bazel-dist"
+          curl -L -o "$HOME/bazel-dist/bazel" "https://github.com/bazelbuild/bazel/releases/download/${BAZEL}/bazel-${BAZEL}-darwin-arm64"
+          chmod +x "$HOME/bazel-dist/bazel"
+          echo "$HOME/bazel-dist" >> "$GITHUB_PATH"
+
+      - name: Prepare config
+        env:
+          API_ID: ${{ secrets.TG_API_ID }}
+          API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          cfg = json.load(open('build-system/template_minimal_development_configuration.json'))
+          cfg['bundle_id'] = os.environ['BUNDLE_ID']
+          cfg['api_id'] = os.environ['API_ID']
+          cfg['api_hash'] = os.environ['API_HASH']
+          json.dump(cfg, open('build-system/my_config.json', 'w'), indent=2)
+          PY
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: bazel-${{ hashFiles('versions.json') }}
+          restore-keys: bazel-
+
+      - name: Build
+        run: |
+          python3 build-system/Make/Make.py \
+            --cacheDir="$HOME/telegram-bazel-cache" \
+            build \
+            --configurationPath=build-system/my_config.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --buildNumber=100001 \
+            --configuration=release_arm64
+
+      - name: Collect IPA
+        run: |
+          mkdir -p out
+          find bazel-bin -name "*.ipa" -exec cp {} out/ \;
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipa
+          path: out/*.ipa
