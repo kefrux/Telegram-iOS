@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
 
 env:
-  BUNDLE_ID: kefrux
+  BUNDLE_ID: com.kefrux.tgmod
 
 jobs:
   build:
@@ -15,19 +15,24 @@ jobs:
       - name: Init submodules from upstream
         run: |
           git remote set-url origin https://github.com/TelegramMessenger/Telegram-iOS.git
-          git submodule sync —recursive
-          git submodule update —init —recursive —jobs 4
+          git submodule sync --recursive
+          git submodule update --init --recursive --jobs 4
 
       - name: Select Xcode and install Bazel from versions.json
         run: |
           XCODE=$(python3 -c "import json;print(json.load(open('versions.json'))['xcode'])")
           BAZEL=$(python3 -c "import json;print(json.load(open('versions.json'))['bazel'])")
           echo "Need Xcode $XCODE, Bazel $BAZEL"
+          echo "Installed Xcode versions:"
           ls /Applications | grep -i xcode || true
-          sudo xcode-select -s "/Applications/Xcode_${XCODE}.app" || true
+          if [ -d "/Applications/Xcode_${XCODE}.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
+          else
+            echo "Xcode ${XCODE} not found on this runner"
+          fi
           xcodebuild -version
           mkdir -p "$HOME/bazel-dist"
-          curl -L -o "$HOME/bazel-dist/bazel" "https://github.com/bazelbuild/bazel/releases/download/${BAZEL}/bazel-${BAZEL}-darwin-arm64_84"
+          curl -L -o "$HOME/bazel-dist/bazel" "https://github.com/bazelbuild/bazel/releases/download/${BAZEL}/bazel-${BAZEL}-darwin-x86_64"
           chmod +x "$HOME/bazel-dist/bazel"
           echo "$HOME/bazel-dist" >> "$GITHUB_PATH"
 
