@@ -56,22 +56,36 @@ jobs:
         run: |
           python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
 
-      - uses: actions/cache@v4
+      - name: Restore Bazel cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/telegram-bazel-cache
-          key: bazel-${{ hashFiles('versions.json') }}
+          key: bazel-${{ github.run_id }}
           restore-keys: bazel-
 
       - name: Build
         run: |
+          HELP=$(python3 build-system/Make/Make.py build --help 2>&1 || true)
+          echo "$HELP"
+          EXTRA=""
+          if echo "$HELP" | grep -q disableProvisioningProfiles; then EXTRA="$EXTRA --disableProvisioningProfiles"; fi
+          if echo "$HELP" | grep -q disableExtensions; then EXTRA="$EXTRA --disableExtensions"; fi
+          echo "Extra flags: $EXTRA"
           python3 build-system/Make/Make.py \
             --overrideXcodeVersion \
             --cacheDir="$HOME/telegram-bazel-cache" \
-            build \
+            build $EXTRA \
             --configurationPath=build-system/my_config.json \
             --codesigningInformationPath=build-system/fake-codesigning \
             --buildNumber=100001 \
             --configuration=release_arm64
+
+      - name: Save Bazel cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: bazel-${{ github.run_id }}
 
       - name: Collect IPA
         run: |
