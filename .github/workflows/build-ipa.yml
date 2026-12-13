@@ -31,10 +31,9 @@ jobs:
             echo "Xcode ${XCODE} not found on this runner"
           fi
           xcodebuild -version
-          mkdir -p "$HOME/bazel-dist"
-          curl -L -o "$HOME/bazel-dist/bazel" "https://github.com/bazelbuild/bazel/releases/download/${BAZEL}/bazel-${BAZEL}-darwin-x86_64"
-          chmod +x "$HOME/bazel-dist/bazel"
-          echo "$HOME/bazel-dist" >> "$GITHUB_PATH"
+          mkdir -p build-input
+          curl -fL -o "build-input/bazel-${BAZEL}-darwin-x86_64" "https://github.com/bazelbuild/bazel/releases/download/${BAZEL}/bazel-${BAZEL}-darwin-x86_64"
+          chmod +x "build-input/bazel-${BAZEL}-darwin-x86_64"
 
       - name: Prepare config
         env:
