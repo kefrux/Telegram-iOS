@@ -1,0 +1,11 @@
+name: Test runner
+on: workflow_dispatch
+jobs:
+  ubuntu:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hello
+  mac:
+    runs-on: macos-15
+    steps:
+      - run: sw_vers
