@@ -23,7 +23,7 @@ jobs:
           sudo xcode-select -s "/Applications/Xcode_${XCODE}.app" || true
           xcodebuild -version
           mkdir -p "$HOME/bazel-dist"
-          curl -L -o "$HOME/bazel-dist/bazel" "https://github.com/bazelbuild/bazel/releases/download/${BAZEL}/bazel-${BAZEL}-darwin-arm64"
+          curl -L -o "$HOME/bazel-dist/bazel" "https://github.com/bazelbuild/bazel/releases/download/${BAZEL}/bazel-${BAZEL}-darwin-arm64_84"
           chmod +x "$HOME/bazel-dist/bazel"
           echo "$HOME/bazel-dist" >> "$GITHUB_PATH"
 
