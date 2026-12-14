@@ -3,16 +3,17 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "Runner (Mac with Apple chip needed)"
+        description: "Runner"
         type: choice
-        default: macos-26
+        default: macos-15-intel
         options:
+          - macos-15-intel
           - macos-26
           - macos-15
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +23,28 @@ jobs:
           git remote set-url origin https://github.com/TelegramMessenger/Telegram-iOS.git
           git submodule sync --recursive
           git submodule update --init --recursive --jobs 4
+
+      - name: Adapt toolchains for Intel runner
+        if: runner.arch == 'X64'
+        run: |
+          python3 - <<'PY'
+          import re
+          p = 'MODULE.bazel'
+          s = open(p).read()
+          def fix(name, old, new):
+              global s
+              m = re.search(r'http_archive\(\s*name = "%s",.*?\n\)' % name, s, re.S)
+              if not m:
+                  raise SystemExit('block not found: ' + name)
+              block = m.group(0)
+              nb = block.replace(old, new)
+              nb = re.sub(r'\n\s*sha256 = "[0-9a-f]+",', '', nb)
+              s = s.replace(block, nb)
+              print(nb)
+          fix('lean_toolchain', 'darwin_aarch64', 'darwin')
+          fix('wasi_sdk_macos', 'arm64-macos', 'x86_64-macos')
+          open(p, 'w').write(s)
+          PY
 
       - name: Select Xcode and install Bazel from versions.json
         run: |
