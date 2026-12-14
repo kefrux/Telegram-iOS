@@ -56,6 +56,21 @@ jobs:
         run: |
           python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
 
+      - name: Extend fake profile expiry
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          n = 0
+          paths = glob.glob('build-system/fake-codesigning/**/*.mobileprovision', recursive=True)
+          for path in paths:
+              data = open(path, 'rb').read()
+              new = re.sub(rb'(<key>ExpirationDate</key>\s*<date>)\d{4}(-)', rb'\g<1>2036\g<2>', data)
+              if new != data:
+                  open(path, 'wb').write(new)
+                  n += 1
+          print('profiles found:', len(paths), 'patched:', n)
+          PY
+
       - name: Restore Bazel cache
         uses: actions/cache/restore@v4
         with:
