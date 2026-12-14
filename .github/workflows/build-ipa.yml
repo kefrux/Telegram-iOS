@@ -56,19 +56,23 @@ jobs:
         run: |
           python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
 
-      - name: Extend fake profile expiry
+      - name: Refresh fake profile expiry
         run: |
+          mkdir -p /tmp/sign
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/sign/k.pem -out /tmp/sign/c.pem -days 3650 -subj "/CN=Fake Profile Signer"
           python3 - <<'PY'
-          import glob, re
-          n = 0
+          import glob, re, subprocess
           paths = glob.glob('build-system/fake-codesigning/**/*.mobileprovision', recursive=True)
-          for path in paths:
-              data = open(path, 'rb').read()
-              new = re.sub(rb'(<key>ExpirationDate</key>\s*<date>)\d{4}(-)', rb'\g<1>2036\g<2>', data)
-              if new != data:
-                  open(path, 'wb').write(new)
-                  n += 1
-          print('profiles found:', len(paths), 'patched:', n)
+          for f in paths:
+              plist = subprocess.check_output(['security', 'cms', '-D', '-i', f])
+              new = re.sub(rb'(<key>ExpirationDate</key>\s*<date>)\d{4}(-)', rb'\g<1>2036\g<2>', plist)
+              open('/tmp/sign/p.plist', 'wb').write(new)
+              subprocess.check_call(['openssl', 'smime', '-sign', '-signer', '/tmp/sign/c.pem', '-inkey', '/tmp/sign/k.pem', '-in', '/tmp/sign/p.plist', '-out', f, '-outform', 'der', '-nodetach', '-binary'])
+          print('re-signed profiles:', len(paths))
+          if paths:
+              out = subprocess.check_output(['security', 'cms', '-D', '-i', paths[0]]).decode()
+              m = re.search(r'ExpirationDate</key>\s*<date>([^<]+)', out)
+              print('check first profile expiry:', m.group(1) if m else 'NOT FOUND')
           PY
 
       - name: Restore Bazel cache
@@ -80,8 +84,8 @@ jobs:
 
       - name: Build
         run: |
+          set -o pipefail
           HELP=$(python3 build-system/Make/Make.py build --help 2>&1 || true)
-          echo "$HELP"
           EXTRA=""
           if echo "$HELP" | grep -q disableProvisioningProfiles; then EXTRA="$EXTRA --disableProvisioningProfiles"; fi
           if echo "$HELP" | grep -q disableExtensions; then EXTRA="$EXTRA --disableExtensions"; fi
@@ -93,7 +97,15 @@ jobs:
             --configurationPath=build-system/my_config.json \
             --codesigningInformationPath=build-system/fake-codesigning \
             --buildNumber=100001 \
-            --configuration=release_arm64
+            --configuration=release_arm64 2>&1 | tee build.log
+
+      - name: Summarize errors
+        if: failure()
+        run: |
+          echo "=== lines with errors ==="
+          grep -n -i -E "error|could not|expired|invalid|exception|traceback|cannot|not found" build.log | grep -v verbose_failures | head -40 || true
+          echo "=== first 25 lines of the log ==="
+          head -n 25 build.log || true
 
       - name: Save Bazel cache
         if: always()
